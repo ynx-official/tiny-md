@@ -1,7 +1,7 @@
 # 原生 ELK 流程图布局
 
 - 状态：Review
-- 最后更新：2026-11-19
+- 最后更新：2026-12-01
 - 关联文档：[加载性能](../04-quality/diagram-load-performance.md)、[缓存与调度](../04-quality/diagram-memory-and-viewer.md)、[UI 风格](../02-design/ui-style.md)
 
 ## 范围与选择
@@ -17,7 +17,7 @@ API 与上游范围见 [elkrs 文档](https://docs.rs/elkrs/0.1.1/elkrs/)和
 [上游仓库](https://github.com/depetrol/elkrs)。兼容性以本项目回归与实际样本为准。
 
 流程图默认使用 ELK layered 布局；源码明确指定 `flowchart.defaultRenderer` 为
-`dagre`、`dagre-d3` 或 `dagre-wrapper` 时继续使用原生布局。其他图类型保留既有算法。
+`dagre`、`dagre-d3` 或 `dagre-wrapper` 时继续使用原生布局。无复合状态、无附注的状态图也使用 ELK。其他图类型保留既有算法。
 ELK 返回错误、panic 或不完整 / 非有限几何时回退原生布局，后续仍执行既有 SVG 尺寸与光栅化保护。
 布局后的节点排列和图形长宽可以变化；源码、样式、主题和编辑历史不因布局改变而改写。
 
@@ -46,6 +46,10 @@ ELK 接收有尺寸的节点、分组层次及连线。内部 ID 独立生成，
 `elk.forceNodeModelOrder` 只接受布尔值。随机种子固定为 1；其他未经适配的配置不透传。
 
 ## 主流程与回退连线
+
+平面状态图保留状态框与起止标记，使用正交连线。布局前先测量节点和转移说明，较长的纯文本中文可在合法断点分成两行。
+中央标签作为有尺寸的对象参与分层，层间为标签留出间距。带附注或复合状态的图继续使用原生状态布局，以保留附注与容器的位置关系。
+完整投诉流程的转换与避让验证见[流程图阅读顺序](../04-quality/flowchart-reading-order.md)。
 
 多循环流程图使用 `elk.layered.cycleBreaking.strategy = DEPTH_FIRST`。
 先从无入边的起点沿有向连线遍历，按源码连线顺序处理分支；返回当前遍历路径的连线作为回退边。

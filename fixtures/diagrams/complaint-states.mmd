@@ -1,0 +1,41 @@
+stateDiagram-v2
+    state "预警待领取" as WarningPool
+    state "预警核查中" as WarningReview
+    state "预警已结束（未建案）" as WarningEnd
+    state "调查与初判中" as Pre
+    state "已撤回（可原号重提）" as Withdrawn
+    state "已撤销" as Revoked
+    state "法务审核中" as Legal
+    state "投诉不成立，已结案" as Denied
+    state "待市场发起处置" as Launch
+    state "已发起处置，待出函" as Letter
+    state "沟通整改与验收中" as Rectify
+    state "托管审核中" as Trust
+    state "验收通过，待核对解冻及其他事项" as Accepted
+    state "托管审核通过，待办后续事项" as Trusted
+    state "待市场核对结案" as Ready
+    state "已结案" as Closed
+
+    [*] --> WarningPool : 续费回访或数据监测建预警
+    WarningPool --> WarningReview : 核查人领取
+    WarningReview --> WarningPool : 说明原因退回原池
+    WarningReview --> WarningEnd : 确认无需调查并记录原因
+    WarningReview --> Pre : 核查人转案
+    [*] --> Pre : 手动登记（含直接受理投诉）
+    Pre --> Withdrawn : 首次成立前提报人撤回
+    Withdrawn --> Pre : 提报人按原号重提
+    Pre --> Revoked : 调查或初判经办人核实后撤销
+    Pre --> Denied : 市场中心判不成立
+    Pre --> Legal : 市场中心首次认定成立
+    Legal --> Denied : 法务判不成立
+    Legal --> Launch : 法务审核成立
+    Launch --> Letter : 市场发起冻结及整改函
+    Letter --> Rectify : 法务已出函，市场沟通整改
+    Rectify --> Accepted : 市场验收通过并发起解冻
+    Rectify --> Trust : 市场核实逾期并申请托管
+    Trust --> Rectify : 审核不同意，恢复原整改进度
+    Trust --> Trusted : 本站审核通过
+    Accepted --> Ready : 联系、资金及其余应办事项已办结
+    Trusted --> Ready : 注销、通报评估、资金及其余应办事项已办结
+    Ready --> Closed : 市场确认并登记观察对象
+    Closed --> [*]

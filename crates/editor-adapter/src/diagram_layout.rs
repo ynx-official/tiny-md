@@ -25,9 +25,16 @@ pub(crate) fn layout(
     let requested = init
         .and_then(|init| init.pointer("/flowchart/defaultRenderer"))
         .and_then(Value::as_str);
-    if graph.kind == DiagramKind::Flowchart
-        && !matches!(requested, Some("dagre" | "dagre-d3" | "dagre-wrapper"))
-    {
+    // Composite states and attached notes have additional geometry positioned
+    // by the native state layout. Only route standalone states through ELK.
+    let use_elk = match graph.kind {
+        DiagramKind::Flowchart => {
+            !matches!(requested, Some("dagre" | "dagre-d3" | "dagre-wrapper"))
+        }
+        DiagramKind::State => graph.subgraphs.is_empty() && graph.state_notes.is_empty(),
+        _ => false,
+    };
+    if use_elk {
         // Each worker owns its ELK graph and registries. No global engine lock
         // serializes the five shared diagram slots, and user input is JSON data.
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -55,15 +62,15 @@ fn elk_layout(
     for node in seed
         .nodes
         .values_mut()
-        .filter(|node| node.shape == NodeShape::Diamond)
+        .filter(|node| node.shape == NodeShape::Diamond || graph.kind == DiagramKind::State)
     {
-        if let Some(offset) = decision_label_break(&node.label) {
+        if let Some(offset) = balanced_label_break(&node.label) {
             node.label.insert(offset, '\n');
         }
     }
     let mut layout = compute_layout(&seed, theme, config);
     let groups = layout.subgraphs.len();
-    let use_polylines = graph.subgraphs.is_empty();
+    let use_polylines = graph.subgraphs.is_empty() && graph.kind == DiagramKind::Flowchart;
     let parents = (0..groups)
         .map(|index| {
             let nodes = &layout.subgraphs[index].nodes;
@@ -152,6 +159,12 @@ fn elk_layout(
         // Layer from the source so siblings are placed near their common parent
         // even when one of their paths to a merge is shorter than the others.
         options["elk.layered.layering.strategy"] = json!("LONGEST_PATH_SOURCE");
+    }
+    if graph.kind == DiagramKind::State {
+        // ELK inserts a layer for transition labels. Leave a small gutter on
+        // each side of this layer so a long sequence still fits the document.
+        options["elk.layered.spacing.nodeNodeBetweenLayers"] = json!(18.0);
+        options["elk.spacing.nodeNode"] = json!(24.0);
     }
     if feedback_on_right {
         options["elk.layered.directionCongruency"] = json!("ROTATION");
@@ -251,7 +264,7 @@ fn elk_layout(
                 labels.push(json!({"id": name, "text": text, "width": block.width + 8.0, "height": block.height + 8.0,
                     "layoutOptions": {
                         "elk.edgeLabels.placement": placement,
-                        "elk.edgeLabels.inline": use_polylines && name == "center"
+                        "elk.edgeLabels.inline": groups == 0 && name == "center"
                     }}));
             }
         }
@@ -295,7 +308,11 @@ fn elk_layout(
     layout.edges = edge_layouts;
     let mut seen = HashSet::new();
     apply_output(&output, (0.0, 0.0), &nodes, &mut layout, &mut seen)?;
-    if seen.len() != nodes.len() + groups || layout.edges.iter().any(|edge| edge.points.len() < 2) {
+    if seen.len() != nodes.len() + groups
+        || layout.edges.iter().any(|edge| {
+            edge.points.len() < 2 || (edge.label.is_some() && edge.label_anchor.is_none())
+        })
+    {
         return Err("incomplete ELK layout".into());
     }
     for (id, index) in aliases {
@@ -326,7 +343,7 @@ fn elk_layout(
     Ok(layout)
 }
 
-fn decision_label_break(label: &str) -> Option<usize> {
+fn balanced_label_break(label: &str) -> Option<usize> {
     let width = label.width();
     // Apply the balanced break only to plain labels with wide characters.
     // Explicit line breaks, markup, and proportional Latin text keep their existing layout.
@@ -457,11 +474,17 @@ fn edge_labels(graph: &Graph, theme: &Theme, config: &LayoutConfig) -> HashMap<S
     {
         if !labels.contains_key(text) {
             let id = format!("label{}", labels.len());
+            let mut label = text.clone();
+            if graph.kind == DiagramKind::State
+                && let Some(offset) = balanced_label_break(text)
+            {
+                label.insert(offset, '\n');
+            }
             seed.nodes.insert(
                 id.clone(),
                 Node {
                     id: id.clone(),
-                    label: text.clone(),
+                    label,
                     shape: NodeShape::Rectangle,
                     value: None,
                     icon: None,
@@ -599,6 +622,97 @@ mod tests {
     }
 
     #[test]
+    fn complaint_state_labels_clear_each_other_and_every_state() {
+        let source = include_str!("../../../fixtures/diagrams/complaint-states.mmd");
+        let parsed = crate::mermaid_parse::parse(source).unwrap();
+        let (output, _) = layout(
+            &parsed.graph,
+            &Theme::modern(),
+            &LayoutConfig::default(),
+            None,
+        );
+        assert_eq!(output.nodes.len(), 18);
+        assert_eq!(output.edges.len(), 23);
+        assert_eq!(output.nodes["__start_root__"].shape, NodeShape::Circle);
+        assert_eq!(output.nodes["__end_root__"].shape, NodeShape::DoubleCircle);
+        for (id, node) in &output.nodes {
+            assert_eq!(node.label.lines.concat(), parsed.graph.nodes[id].label);
+        }
+        let mut boxes: Vec<_> = output
+            .nodes
+            .values()
+            .map(|node| {
+                (
+                    node.id.clone(),
+                    node.x,
+                    node.y,
+                    node.x + node.width,
+                    node.y + node.height,
+                )
+            })
+            .collect();
+        for (source, edge) in parsed.graph.edges.iter().zip(&output.edges) {
+            let Some(text) = &source.label else { continue };
+            let block = edge.label.as_ref().unwrap();
+            assert_eq!(block.lines.concat(), *text);
+            let (x, y) = edge.label_anchor.unwrap();
+            let (w, h) = (block.width / 2.0 + 2.0, block.height / 2.0 + 2.0);
+            for (other, left, top, right, bottom) in &boxes {
+                assert!(
+                    x + w <= *left || x - w >= *right || y + h <= *top || y - h >= *bottom,
+                    "{text} overlaps {other}"
+                );
+            }
+            boxes.push((text.clone(), x - w, y - h, x + w, y + h));
+        }
+        for edge in &output.edges {
+            for node in output
+                .nodes
+                .values()
+                .filter(|node| node.id != edge.from && node.id != edge.to)
+            {
+                assert!(
+                    edge.points
+                        .windows(2)
+                        .all(|segment| !crosses_node(segment, node)),
+                    "{} -> {} crosses {}",
+                    edge.from,
+                    edge.to,
+                    node.id
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn state_layout_keeps_notes_composites_and_explicit_direction() {
+        let theme = Theme::modern();
+        let config = LayoutConfig::default();
+        for source in [
+            "stateDiagram-v2\n[*] --> Active\nnote right of Active: Running",
+            "stateDiagram-v2\nstate Active {\n[*] --> Waiting\nWaiting --> [*]\n}\n[*] --> Active",
+        ] {
+            let parsed = parse_mermaid_strict(source).unwrap();
+            assert_eq!(
+                layout(&parsed.graph, &theme, &config, None).1,
+                Backend::Native
+            );
+        }
+        let parsed = parse_mermaid_strict(
+            "stateDiagram-v2\ndirection LR\nA --> A : retry\nA --> B : finish",
+        )
+        .unwrap();
+        let (output, _) = layout(&parsed.graph, &theme, &config, None);
+        assert!(output.nodes["A"].x < output.nodes["B"].x);
+        assert!(
+            output
+                .edges
+                .iter()
+                .all(|edge| edge.label_anchor.is_some() && edge.points.len() >= 2)
+        );
+    }
+
+    #[test]
     fn market_workflow_reads_top_to_bottom_and_left_to_right() {
         let source = include_str!("../../../fixtures/diagrams/market-violation-workflow.mmd");
         let parsed = crate::mermaid_parse::parse(source).unwrap();
@@ -728,13 +842,13 @@ mod tests {
     #[test]
     fn decision_label_break_respects_punctuation_and_manual_wrapping() {
         let label = "市场中心判断决定，安排处置方式";
-        let offset = decision_label_break(label).unwrap();
+        let offset = balanced_label_break(label).unwrap();
         assert!(!label[offset..].starts_with('，'));
         assert_eq!(
-            decision_label_break("市场中心判断<br/>并建议处置方式"),
+            balanced_label_break("市场中心判断<br/>并建议处置方式"),
             None
         );
-        assert_eq!(decision_label_break("法务部审核"), None);
+        assert_eq!(balanced_label_break("法务部审核"), None);
     }
 
     #[test]

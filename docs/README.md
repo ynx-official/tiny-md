@@ -1,7 +1,7 @@
 # 文档索引
 
 - 状态：Review
-- 最后更新：2026-11-19
+- 最后更新：2026-12-01
 - 关联文档：[项目说明](../README.md)
 
 | 文档 | 内容 |
@@ -18,7 +18,7 @@
 | [最近文件记录](02-design/recent-files.md) | 本地持久化、20 条去重排序、路径展示、清除及文件操作同步 |
 | [在线更新设计](03-architecture/online-updates.md) | 已确认的三级更新源、下载校验、安装重启与发布边界 |
 | [ELK 流程图布局](03-architecture/flowchart-elk-layout.md) | 原生 ELK 适配、分组与坐标、字体、回退及资源保护 |
-| [流程图阅读顺序](04-quality/flowchart-reading-order.md) | 双入口与分支对齐、右侧回线、标签底色、正文预览与截图对照 |
+| [流程图阅读顺序](04-quality/flowchart-reading-order.md) | 双入口与分支对齐、右侧回线、状态图中文转移说明避让与深浅色预览验证 |
 | [Mermaid 解析兼容性](04-quality/mermaid-parser-compatibility.md) | 大写 END、带标签链式连线、完整转交样例、错误保留与 35 图复用 |
 | [在线更新验证](04-quality/online-updates.md) | 更新与发布工具回归、真实下载检查、平台验收边界 |
 | [Windows 安装版更新修复](04-quality/windows-installed-update.md) | 旧版重开根因、路径兼容、安装版助手与失败恢复回归 |
@@ -50,6 +50,7 @@
 | [v0.2.16 版本详情](06-delivery/versions/v0.2.16.md) | 正文宽度、字体、字号、行高和段落间距偏好 |
 | [v0.2.17 版本详情](06-delivery/versions/v0.2.17.md) | 更新线路自动择优、手动测速、固定/自定义线路与签名清单 |
 | [v0.2.18 版本详情](06-delivery/versions/v0.2.18.md) | 多条自定义更新线路管理与不挤动正文的表格悬浮工具栏 |
+| [v0.2.20 版本详情](06-delivery/versions/v0.2.20.md) | Mermaid 状态图转移说明与回退线布局 |
 | [v0.2.19 版本详情](06-delivery/versions/v0.2.19.md) | Mermaid 流程图分支阅读顺序、斜向连线、共享入口回线和中文标签布局优化 |
 | [v0.2.12 未发布记录](99-archive/v0.2.12-failed-release.md) | Clippy 检查失败与补丁版本替代 |
 | [v0.2.8 未发布记录](99-archive/v0.2.8-failed-release.md) | CI Clippy 失败、未公开 Release 与替代版本 |

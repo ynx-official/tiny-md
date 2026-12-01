@@ -3,6 +3,12 @@
 面向用户的精简摘要；完整说明、兼容性、已知问题和验证依据见
 [版本总览](docs/06-delivery/versions/index.md)。版本正文只维护在对应版本详情中。
 
+## [Unreleased]
+
+## [0.2.20] - 2026-12-01
+
+- 优化 Mermaid 状态图的中文转移说明与回退线布局。多个分支汇合或从同一状态出发时，标签各自预留空间，较长的中文可自动换行。
+
 ## [0.2.19] - 2026-11-19
 
 ### 改进
@@ -29,8 +35,6 @@
 - 新更新清单支持发布者签名，旧无签名清单继续通过 GitHub 核验，保留安装包完整性校验与手动安装确认。
 
 详细变化见版本详情。
-
-## [Unreleased]
 
 ## [0.2.16] - 2026-10-28
 
@@ -218,6 +222,7 @@
 - 首次提供 macOS Apple Silicon DMG 和 Windows x64 安装包。
 - 原生 Markdown 写作窗口与基本文档操作。
 
+[0.2.20]: docs/06-delivery/versions/v0.2.20.md
 [0.2.19]: docs/06-delivery/versions/v0.2.19.md
 [0.2.18]: docs/06-delivery/versions/v0.2.18.md
 [0.2.17]: docs/06-delivery/versions/v0.2.17.md

@@ -316,7 +316,10 @@ pub fn render(key: &DiagramKey) -> Result<Diagram, String> {
     .into();
     theme.font_size = 16.0;
     theme.background = "transparent".into();
-    theme.edge_label_background = match (flowchart, key.dark) {
+    theme.edge_label_background = match (
+        flowchart || parsed.graph.kind == DiagramKind::State,
+        key.dark,
+    ) {
         (true, true) => "#30312F",
         (true, false) => "#F6F5F4",
         (false, _) => "transparent",
